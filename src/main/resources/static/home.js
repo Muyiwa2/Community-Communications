@@ -17,7 +17,8 @@ $(document).ready(() => {
           url: "svg-templates/roof/"+block["roof_option"]+".svg",
           success: (svg) => {
             let roof = $(svg.activeElement);
-            roof.find("#fill_col").attr("fill", block["roof_colour"]);
+            roof.children("g").attr("fill", block["roof_colour"]);
+            roof.attr("class", "roof-svg");
             $("#"+id).append(roof);
           }
         });
@@ -27,7 +28,9 @@ $(document).ready(() => {
           url: "svg-templates/base/"+block["base_option"]+".svg",
           success: (svg) => {
             let base = $(svg.activeElement);
+            base.find("text").text(block["address"]);
             base.find("#fill_col").attr("fill", block["base_colour"]);
+            base.attr("class", "base-svg");
             $("#"+id).append(base);
           }
         });
