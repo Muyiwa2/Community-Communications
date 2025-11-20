@@ -24,7 +24,7 @@ main div {
   position: relative;
   width: 15em;
   height: 15em;
-  margin-bottom: 0.5em;
+  margin: 0.5em;
 }
 
 main div svg {
