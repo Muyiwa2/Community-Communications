@@ -6,6 +6,7 @@ DROP TABLE IF EXISTS logins;
 DROP TABLE IF EXISTS roles;
 DROP TABLE IF EXISTS communities;
 DROP TABLE IF EXISTS pages;
+DROP TABLE IF EXISTS block_move_notice;
 
 CREATE TABLE communities (
     id bigint auto_increment primary key,
