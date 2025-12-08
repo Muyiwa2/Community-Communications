@@ -2,11 +2,14 @@ package com.community.communication.BlockAccess;
 
 import com.community.communication.Approved.Block;
 import com.community.communication.OrganiseBlock.BlockRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.ModelAndView;
+import com.community.communication.blockmovenotice.BlockMoveNoticeService;
+
 
 @Controller
 @RequestMapping("/BlockAccess")
@@ -14,6 +17,9 @@ public class BlockAccessController {
 
     private final BlockRepository blockRepository;
     private final PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private BlockMoveNoticeService blockMoveNoticeService;
 
     public BlockAccessController(BlockRepository blockRepository,
                                  PasswordEncoder passwordEncoder) {
@@ -123,5 +129,18 @@ public class BlockAccessController {
     @ResponseBody
     public boolean checkAddress(@RequestParam String value) {
         return blockRepository.Check(value); // true = exists
+    }
+    @PostMapping("/updateBlock")
+    public String updateBlock(@ModelAttribute("block") Block updatedBlock) {
+
+        Block oldBlock = blockRepository.ById(updatedBlock.getId());
+
+        if (oldBlock != null && !oldBlock.getAddress().equals(updatedBlock.getAddress())) {
+            blockMoveNoticeService.createNotice(updatedBlock, oldBlock.getAddress());
+        }
+
+        blockRepository.Update(updatedBlock);
+
+        return "redirect:/BlockAccess?id=" + updatedBlock.getId();
     }
 }

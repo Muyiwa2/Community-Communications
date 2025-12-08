@@ -1,7 +1,10 @@
 package com.community.communication.Index;
 
-import java.util.List;
-
+import com.community.communication.Approved.ApproverRepository;
+import com.community.communication.Approved.Block;
+import com.community.communication.Approved.StreetInfo;
+import com.community.communication.OrganisationInfo.OrganisationInfoRepository;
+import com.community.communication.blockmovenotice.BlockMoveNoticeService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Controller;
@@ -11,10 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.servlet.ModelAndView;
 
-import com.community.communication.Approved.ApproverRepository;
-import com.community.communication.Approved.Block;
-import com.community.communication.Approved.StreetInfo;
-import com.community.communication.OrganisationInfo.OrganisationInfoRepository;
+import java.util.List;
 
 @Controller
 public class IndexController {
@@ -29,7 +29,11 @@ public class IndexController {
     @Autowired
     private OrganisationInfoRepository OrganisationInfoRepository;
 
-     @GetMapping("/Index")
+    @Autowired
+    private BlockMoveNoticeService blockMoveNoticeService;
+
+
+    @GetMapping("/Index")
     public ModelAndView ApprovedList(){
         ModelAndView mav = new ModelAndView("StreetView.html");
         List<Block> Approved = ApproverRepository.getStreetBlocks("");
@@ -75,6 +79,7 @@ public class IndexController {
         ModelAndView mav = new ModelAndView("StreetView.html");
         List<Block> Approved = ApproverRepository.getSearch(search_value); 
         mav.addObject("Approved", Approved);
+        mav.addObject("moveNotices", blockMoveNoticeService.getNotices());
         return mav; 
     }
 

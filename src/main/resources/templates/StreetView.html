@@ -26,6 +26,13 @@
             th:href="@{'/OrganisationInfo/' + ${block.address}}"
             th:data-id="${block.id}"
             th:data-address="${block.address}">
+            <td th:each="notice : ${moveNotices}"
+                th:if="${notice.blockId == block.id}">
+                <div class="alert alert-warning mt-2">
+                    ⚠ This block has moved!<br>
+                    New location: <b th:text="${notice.newAddress}"></b>
+                </div>
+            </td>
             
             <div class="house-layer js-inject-svg"
                  th:data-url="'/svg/base/base-' + ${block.baseOption} + '.svg'"

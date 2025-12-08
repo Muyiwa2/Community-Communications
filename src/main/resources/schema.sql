@@ -62,3 +62,12 @@ create table if not exists streets (
 ) engine=InnoDB;
 
 SET FOREIGN_KEY_CHECKS = 1;
+
+-- Block Address Change notification
+create table block_move_notice (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    block_id INT NOT NULL,
+    old_address varchar(255),
+    new_address varchar(255),
+    expiry_date TIMESTAMP
+);
