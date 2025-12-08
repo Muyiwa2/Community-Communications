@@ -91,6 +91,12 @@ public class ApproverRepositoryJDBC implements ApproverRepository{
         String sql = "UPDATE communities SET approved = 1, secret_Hash = ? WHERE id = ?";
         jdbc.update(sql,secretHash, id);
     }
+    
+    @Override
+    public void deleteBlock(int id) {
+        String sql = "DELETE FROM communities WHERE id = ?";
+        jdbc.update(sql, id);
+    }
 
     public List<Block> getStreetBlocks(String streetAddress) {
         String sql = "SELECT * FROM communities WHERE " +
