@@ -7,7 +7,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 @Repository
-public interface BlockMoveNoticeRepository extends JpaRepository<BlockMoveNotice, Integer> {
-    List<BlockMoveNotice> findByBlockId(Integer blockId);
+public interface BlockMoveNoticeRepository extends JpaRepository<BlockMoveNotice, Long> {
+
     List<BlockMoveNotice> findByExpiryDateBefore(LocalDateTime time);
+    List<BlockMoveNotice> findByExpiryDateAfter(LocalDateTime time);
+    boolean existsByOldAddressAndExpiryDateAfter(String oldAddress, LocalDateTime time);
 }

@@ -76,9 +76,9 @@ SET FOREIGN_KEY_CHECKS = 1;
 
 -- Block Address Change notification
 create table block_move_notice (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    block_id INT NOT NULL,
-    old_address varchar(255),
-    new_address varchar(255),
-    expiry_date TIMESTAMP
-);
+    id          BIGINT AUTO_INCREMENT PRIMARY KEY,
+    block_id    INT           NOT NULL,
+    old_address VARCHAR(128)  NOT NULL,
+    new_address VARCHAR(128)  NOT NULL,
+    expiry_date TIMESTAMP     NOT NULL
+) ENGINE=InnoDB;

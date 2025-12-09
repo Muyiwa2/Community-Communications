@@ -88,11 +88,18 @@ public class BlockAccessController {
             mav.addObject("block", current !=null ? current : new Block());
             return mav;
         }
+        String oldAddress = current.getAddress();
         try {
             Block existing = blockRepository.ByAddress(address);
 
             if (existing != null && existing.getId() != id) {
                 mav.addObject("error", "Address already exists. Changes NOT saved.");
+                mav.addObject("block", current);
+                mav.addObject("accessCode", accessCode);
+                return mav;
+            }
+            if (blockMoveNoticeService.isAddressReserved(address) && !oldAddress.equals(address)) {
+                mav.addObject("error", "This address is temporarily reserved due to a recent move. Changes NOT saved.");
                 mav.addObject("block", current);
                 mav.addObject("accessCode", accessCode);
                 return mav;
@@ -118,6 +125,10 @@ public class BlockAccessController {
         updated.setApproved(current.isApproved());
         updated.setSecretHash(current.getSecretHash());
 
+        if (!oldAddress.equals(address)) {
+            blockMoveNoticeService.createNotice(updated, oldAddress);
+        }
+
         blockRepository.Update(updated);
 
         mav.addObject("block", updated);
@@ -128,8 +139,9 @@ public class BlockAccessController {
     @GetMapping("/checkAddress")
     @ResponseBody
     public boolean checkAddress(@RequestParam String value) {
-        return blockRepository.Check(value); // true = exists
+        return blockRepository.Check(value)|| blockMoveNoticeService.isAddressReserved(value);
     }
+
     @PostMapping("/updateBlock")
     public String updateBlock(@ModelAttribute("block") Block updatedBlock) {
 
