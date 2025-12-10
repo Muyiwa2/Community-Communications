@@ -139,7 +139,9 @@ public class BlockAccessController {
     @GetMapping("/checkAddress")
     @ResponseBody
     public boolean checkAddress(@RequestParam String value) {
-        return blockRepository.Check(value)|| blockMoveNoticeService.isAddressReserved(value);
+        boolean occupiedByBlock = blockRepository.Check(value); // block in the communities
+        boolean reservedByNotice = blockMoveNoticeService.isAddressReserved(value); // ghost
+        return occupiedByBlock || reservedByNotice;
     }
 
     @PostMapping("/updateBlock")

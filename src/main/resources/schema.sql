@@ -1,6 +1,6 @@
 DROP VIEW IF EXISTS login_authorities;
 
-
+set foreign_key_checks = 0;
 DROP TABLE IF EXISTS logins_roles;
 DROP TABLE IF EXISTS logins;
 DROP TABLE IF EXISTS roles;
@@ -8,6 +8,7 @@ DROP TABLE IF EXISTS communities;
 DROP TABLE IF EXISTS pages;
 drop table if exists reports;
 drop table if exists block_move_notice;
+set foreign_key_checks=1;
 
 CREATE TABLE communities (
     id bigint auto_increment primary key,
@@ -71,9 +72,6 @@ CREATE TABLE reports (
     reason varchar(512),
     report_date timestamp default current_timestamp
 ) engine=InnoDB;
-
-SET FOREIGN_KEY_CHECKS = 1;
-
 -- Block Address Change notification
 create table block_move_notice (
     id          BIGINT AUTO_INCREMENT PRIMARY KEY,
