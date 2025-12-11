@@ -8,9 +8,7 @@ import java.util.List;
 
 @Service
 public class BlockMoveNoticeService {
-
     private final BlockMoveNoticeRepository repo;
-
     public BlockMoveNoticeService(BlockMoveNoticeRepository repo) {
         this.repo = repo;
     }
@@ -23,7 +21,6 @@ public class BlockMoveNoticeService {
         notice.setExpiryDate(LocalDateTime.now().plusDays(3));
         repo.save(notice);
     }
-
     public List<BlockMoveNotice> getActiveNotices() {
         LocalDateTime now = LocalDateTime.now();
         //Delete expired

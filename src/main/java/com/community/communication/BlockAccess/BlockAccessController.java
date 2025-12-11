@@ -152,6 +152,9 @@ public class BlockAccessController {
         if (oldBlock != null && !oldBlock.getAddress().equals(updatedBlock.getAddress())) {
             blockMoveNoticeService.createNotice(updatedBlock, oldBlock.getAddress());
         }
+        if (blockMoveNoticeService.isAddressReserved(updatedBlock.getAddress())
+                && !oldBlock.getAddress().equals(updatedBlock.getAddress())) {
+        }
 
         blockRepository.Update(updatedBlock);
 

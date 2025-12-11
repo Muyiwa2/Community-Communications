@@ -8,8 +8,10 @@ import java.util.List;
 
 @Repository
 public interface BlockMoveNoticeRepository extends JpaRepository<BlockMoveNotice, Long> {
-
-    List<BlockMoveNotice> findByExpiryDateBefore(LocalDateTime time);
-    List<BlockMoveNotice> findByExpiryDateAfter(LocalDateTime time);
-    boolean existsByOldAddressAndExpiryDateAfter(String oldAddress, LocalDateTime time);
-}
+        //Choose all that is expired and not expired
+        List<BlockMoveNotice> findByExpiryDateAfter(LocalDateTime time);
+        List<BlockMoveNotice> findByExpiryDateBefore(LocalDateTime time);
+        //Check if the address is registered (old or new)
+        boolean existsByNewAddressAndExpiryDateAfter(String newAddress, LocalDateTime time);
+        boolean existsByOldAddressAndExpiryDateAfter(String oldAddress, LocalDateTime time);
+    }

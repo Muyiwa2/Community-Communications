@@ -7,10 +7,14 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import com.community.communication.OrganiseBlock.BlockRepository;
+import com.community.communication.blockmovenotice.BlockMoveNoticeService;
 
 @Controller
 @RequestMapping("/Block")
 public class BlockController {
+    @Autowired
+    private BlockMoveNoticeService blockMoveNoticeService;
     @Autowired
     private BlockRepository blockRepository;
 
@@ -46,6 +50,12 @@ public class BlockController {
     }
     @PostMapping("/Add")
     public ModelAndView Adding(@RequestParam String Address,@RequestParam String Name,@RequestParam int RoofOption,@RequestParam String RoofColour,@RequestParam int BaseOption,@RequestParam String BaseColour,@RequestParam int ForegroundOption,@RequestParam String ForegroundColour,@RequestParam String MainText,@RequestParam String LinksText,@RequestParam String InfoText,@RequestParam String PromoText){
+        ModelAndView mav = new ModelAndView("BlockAdd");
+        // Check if the address is reserved
+        if (blockMoveNoticeService.isAddressReserved(Address)) {
+            mav.addObject("Str", "Cannot add block: address is reserved");
+            return mav;
+        }
         Block block = new Block();
         block.setAddress(Address);
         block.setName(Name);
@@ -60,7 +70,6 @@ public class BlockController {
         block.setInfoText(InfoText);
         block.setPromoText(PromoText);
         blockRepository.Add(block);
-        ModelAndView mav= new ModelAndView("BlockAdd");
         mav.addObject("Str", "Added");
         return mav;
     }
@@ -84,6 +93,13 @@ public class BlockController {
         if(Exists == null){
             mav.addObject("Str", "Cannot Update Does not Exists");
             mav.addObject("Block", null);
+            return mav;
+        }
+        //If the address taken or no
+        if (blockMoveNoticeService.isAddressReserved(Address)
+                && !Address.equals(Exists.getAddress())) {
+            mav.addObject("Str", "Cannot update: address is reserved");
+            mav.addObject("Block", Exists);
             return mav;
         }
             Block block = new Block();
