@@ -7,6 +7,13 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import com.community.communication.Approved.ApproverRepository;
+import com.community.communication.Approved.Block;
+import com.community.communication.Approved.StreetInfo;
+import com.community.communication.OrganisationInfo.OrganisationInfoRepository;
+import com.community.communication.OrganiseBlock.BlockRepository;
+import com.community.communication.blockmovenotice.BlockMoveNotice;
+import com.community.communication.blockmovenotice.BlockMoveNoticeService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Controller;
@@ -22,6 +29,8 @@ import com.community.communication.Approved.Street;
 import com.community.communication.Approved.StreetInfo;
 import com.community.communication.OrganisationInfo.OrganisationInfoRepository;
 import com.community.communication.Promos.PromoRepository;
+import java.util.ArrayList;
+import java.util.List;
 
 @Controller
 public class IndexController {
@@ -31,6 +40,16 @@ public class IndexController {
 
     @Autowired
     private PromoRepository promoRepository;
+
+
+    @Autowired
+    private OrganisationInfoRepository OrganisationInfoRepository;
+
+    @Autowired
+    private BlockMoveNoticeService blockMoveNoticeService;
+
+    @Autowired
+    private BlockRepository blockRepository;
 
     @GetMapping("/")
     public String redirectToIndex() {
@@ -43,13 +62,30 @@ public class IndexController {
     @GetMapping("/Index")
     public ModelAndView ApprovedList(@RequestParam(defaultValue = "root") String street, @RequestParam(defaultValue = "1") int Page, @RequestParam(defaultValue = "4") int Size){
         return Street(street, Page, Size);
+        ModelAndView mav = new ModelAndView("StreetView.html");
+        List<Block> Approved = ApproverRepository.getStreetBlocks("");
+
+        List<BlockMoveNotice> notices = blockMoveNoticeService.getActiveNotices();
+        mav.addObject("moveNotices", notices);
+        mav.addObject("oldBlocks", List.of());
+        mav.addObject("Approved", Approved);
+        return mav;
     }
 
     @GetMapping("/street/{street}")
     public ModelAndView Street(@PathVariable String street, @RequestParam(defaultValue = "1") int Page, @RequestParam(defaultValue = "4") int Size){
+    public ModelAndView Street(@PathVariable String street) {
         ModelAndView mav = new ModelAndView("StreetView.html");
         if (street.equals("root"))
+
+        if (street.equals("root")) {
             street = "";
+        }
+
+        List<BlockMoveNotice> notices = blockMoveNoticeService.getActiveNotices();
+        mav.addObject("moveNotices", notices);
+        mav.addObject("oldBlocks", buildOldLocationBlocks(notices, street));
+
         List<Block> Approved = ApproverRepository.getStreetBlocks(street);
 
         //mav.addObject("Approved", Approved);
@@ -95,7 +131,7 @@ public class IndexController {
             if(!StreetAddr.contains(i) && BlkIdx < Approved.size()) {
                     Pagination.add(Approved.get(BlkIdx++));
             }
-            
+
         }
         //System.out.println(BlkIdx);
         for(int i = 1;i<= Pages;i++){
@@ -114,14 +150,14 @@ public class IndexController {
     }
 
     @ResponseBody
-    @GetMapping(path="/street-info/{street}", produces=MediaType.APPLICATION_JSON_VALUE)
+    @GetMapping(path = "/street-info/{street}", produces = MediaType.APPLICATION_JSON_VALUE)
     public StreetInfo getStreetInfo(@PathVariable String street) {
         StreetInfo info = new StreetInfo(
-            street.length() <= 2 ? 
-                ApproverRepository.getStreet("root") : 
-                ApproverRepository.getStreet(street.substring(0, street.length()-2)), 
-            ApproverRepository.getStreet(street),
-            ApproverRepository.getSubStreets(street)
+                street.length() <= 2 ?
+                        ApproverRepository.getStreet("root") :
+                        ApproverRepository.getStreet(street.substring(0, street.length() - 2)),
+                ApproverRepository.getStreet(street),
+                ApproverRepository.getSubStreets(street)
         );
         return info;
     }
@@ -134,12 +170,18 @@ public class IndexController {
     
 
     @GetMapping("/search")
-    public ModelAndView submitSearch(@RequestParam("search_value") String search_value) { 
+    public ModelAndView submitSearch(@RequestParam("search_value") String search_value) {
         ModelAndView mav = new ModelAndView("StreetView.html");
-        List<Block> Approved = ApproverRepository.getSearch(search_value); 
+        List<Block> Approved = ApproverRepository.getSearch(search_value);
+
         mav.addObject("Approved", Approved);
         addPromosToView(mav);
-        return mav; 
+        return mav;
+
+        List<BlockMoveNotice> notices = blockMoveNoticeService.getActiveNotices();
+        mav.addObject("moveNotices", notices);
+        mav.addObject("oldBlocks", List.of());
+        return mav;
     }
 
     @GetMapping("/live-search")
@@ -151,5 +193,54 @@ public class IndexController {
     private void addPromosToView(ModelAndView mav) {
         Map<Integer, Block> promos = promoRepository.getActivePromos();
         mav.addObject("promos", promos);
+    }
+
+    private List<Block> buildOldLocationBlocks(List<BlockMoveNotice> notices, String streetAddress) {
+        List<Block> result = new ArrayList<>();
+
+        if (streetAddress == null) {
+            streetAddress = "";
+        }
+
+        for (BlockMoveNotice notice : notices) {
+            String oldAddr = notice.getOldAddress();
+            if (oldAddr == null) continue;
+
+            boolean onThisStreet =
+                    oldAddr.startsWith(streetAddress) &&
+                            oldAddr.length() == streetAddress.length() + 2;
+
+            if (!onThisStreet) {
+                continue;
+            }
+
+            // исходный блок по id
+            Block original = blockRepository.ById(notice.getBlockId());
+            if (original == null) {
+                continue;
+            }
+
+            Block ghost = new Block();
+            ghost.setId(original.getId());
+            ghost.setAddress(oldAddr);
+            ghost.setName(original.getName());
+            ghost.setRoofOption(original.getRoofOption());
+            ghost.setRoofColour(original.getRoofColour());
+            ghost.setBaseOption(original.getBaseOption());
+            ghost.setBaseColour(original.getBaseColour());
+            ghost.setForegroundOption(original.getForegroundOption());
+            ghost.setForegroundColour(original.getForegroundColour());
+            ghost.setFontOptions(original.getFontOptions());
+            ghost.setFontColour(original.getFontColour());
+            ghost.setMainText(original.getMainText());
+            ghost.setLinksText(original.getLinksText());
+            ghost.setInfoText(original.getInfoText());
+            ghost.setPromoText(original.getPromoText());
+            ghost.setApproved(original.isApproved());
+            ghost.setSecretHash(original.getSecretHash());
+
+            result.add(ghost);
+        }
+        return result;
     }
 }
