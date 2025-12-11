@@ -34,6 +34,12 @@
             <li class="nav-item">
                 <a href="/Approver" class="nav-link">✅ Approver</a>
             </li>
+            <!-- LOGOUT BUTTON ADDED HERE -->
+            <li class="nav-item">
+                <form method="post" th:action="@{/logout}" style="display: inline;">
+                    <button type="submit" class="nav-link logout-btn">Logout</button>
+                </form>
+            </li>
         </ul>
     </div>
 </nav>
@@ -64,8 +70,13 @@
                     <li><a href="/Block/View" class="dropdown-link">👁️ View Block</a></li>
                     <li><a href="/Block/Check" class="dropdown-link">✓ Check Block</a></li>
                     <li><a href="/Block/Add" class="dropdown-link">➕ Add Block</a></li>
-                    <li><a href="/Block/Update" class="dropdown-link">✏️ Update Block</a></li>
                 </ul>
+            </li>
+            <!-- LOGOUT BUTTON ADDED HERE -->
+            <li class="nav-item">
+                <form method="post" th:action="@{/logout}" style="display: inline;">
+                    <button type="submit" class="nav-link logout-btn">Logout</button>
+                </form>
             </li>
         </ul>
     </div>
@@ -92,6 +103,9 @@
             <li class="nav-item">
                 <a href="/Approver" class="nav-link">✅ Approver</a>
             </li>
+            <li class="nav-item">
+                <a href="/Promos/Manage" class="nav-link">📢 Promos</a>
+            </li>
             <li class="nav-item dropdown">
                 <a href="#" class="nav-link dropdown-toggle" onclick="toggleDropdown(event)">
                     🏢 Block Management <span class="arrow">▼</span>
@@ -100,8 +114,16 @@
                     <li><a href="/Block/View" class="dropdown-link">👁️ View Block</a></li>
                     <li><a href="/Block/Check" class="dropdown-link">✓ Check Block</a></li>
                     <li><a href="/Block/Add" class="dropdown-link">➕ Add Block</a></li>
-                    <li><a href="/Block/Update" class="dropdown-link">✏️ Update Block</a></li>
                 </ul>
+            </li>
+            <li>
+                <a href="/ManageStreets" class="nav-link">🛣️ Street Management</a>
+            </li>
+            <!-- LOGOUT BUTTON ADDED HERE -->
+            <li class="nav-item">
+                <form method="post" th:action="@{/logout}" style="display: inline;">
+                    <button type="submit" class="nav-link logout-btn">Logout</button>
+                </form>
             </li>
         </ul>
     </div>

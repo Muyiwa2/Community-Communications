@@ -86,7 +86,7 @@ async function injectSvgs() {
 }
 
 function findNextStreetElement(currentAddress) {
-    let currentNum = parseInt(currentAddress); 
+    let currentNum = parseInt(currentAddress.slice(-2)); 
     
     let streetElements = Array.from(document.querySelectorAll('a[data-address]'))
         .map(el => ({
@@ -101,6 +101,9 @@ function findNextStreetElement(currentAddress) {
 }
 
 async function injectStreets() {
+    let street_addresses = document.getElementById("address-range");
+    let addresses = JSON.parse(street_addresses.dataset.paginationlist);
+
     // load svgs
     let response = await fetch(`/svg/street.svg`);
     if (!response.ok) throw new Error('svgs unavailable');
@@ -140,16 +143,27 @@ async function injectStreets() {
 
     // add nodes making sub streets
     for (let i = 0; i < street_info['children'].length; i++) {
-        findNextStreetElement(street_info['children'][i].address).insertAdjacentHTML(
-            'beforebegin',
-            `
-            <a id="street-${street_info['children'][i]['address']}" class="house-block" href="/street/${street_info['children'][i]['address']}">
-                ${svgs['street']}
-            </a>
-            `
-        );
+        let addr_int = parseInt(street_info['children'][i].address.slice(-2));
+        if (addr_int >= addresses[0] && addr_int <= addresses[1]) {
+            let next_element = findNextStreetElement(street_info['children'][i].address);
+            let mode = 'beforebegin';
 
-        document.querySelector(`#street-${street_info['children'][i]['address']} text`).textContent = street_info['children'][i]['name'];
+            if (next_element == null) {
+                next_element = document.querySelector('.street-container');
+                mode = 'beforeend';
+            }
+            
+            next_element.insertAdjacentHTML(
+                mode,
+                `
+                <a id="street-${street_info['children'][i]['address']}" data-address="${street_info['children'][i]['address']}" class="house-block" href="/street/${street_info['children'][i]['address']}">
+                    ${svgs['street']}
+                </a>
+                `
+            );
+
+            document.querySelector(`#street-${street_info['children'][i]['address']} text`).textContent = street_info['children'][i]['name'];
+        }
     }
 }
 

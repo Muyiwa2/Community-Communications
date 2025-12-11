@@ -7,13 +7,13 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
 @Repository
-public class ApproverRepositoryJDBC implements ApproverRepository{
+public class ApproverRepositoryJDBC implements ApproverRepository  {
 
     private JdbcTemplate jdbc;
     private RowMapper<Block> blockMapper;
     private RowMapper<Street> streetMapper;
 
-    public ApproverRepositoryJDBC(JdbcTemplate aJdbc){
+    public ApproverRepositoryJDBC(JdbcTemplate aJdbc)  {
         this.jdbc = aJdbc;
         setBlockMapper();
         setStreetMapper();
@@ -21,6 +21,49 @@ public class ApproverRepositoryJDBC implements ApproverRepository{
 
     private void setBlockMapper() {
         blockMapper = (rs, i) -> new Block(
+                rs.getInt("id"),
+                rs.getString("address"),
+                rs.getString("name"),
+                rs.getInt("roof_option"),
+                rs.getString("roof_colour"),
+                rs.getInt("base_option"),
+                rs.getString("base_colour"),
+                rs.getInt("foreground_option"),
+                rs.getString("foreground_colour"),
+                rs.getString("font_options"),
+                rs.getString("font_colour"),
+                rs.getString("main_text"),
+                rs.getString("links_text"),
+                rs.getString("info_text"),
+                rs.getString("promo_text"),
+                rs.getString("secret_hash"),
+                rs.getBoolean("approved"),
+                // Added created_date mapping
+                rs.getTimestamp("created_date") != null ? 
+                    rs.getTimestamp("created_date").toLocalDateTime() : 
+                    null, // Allow null for unapproved blocks
+                null
+        );
+    }
+    private void setStreetMapper() {
+        streetMapper = (rs, i) -> new Street(
+                rs.getInt("id"),
+                rs.getString("name"),
+                rs.getString("address"),
+                rs.getString("description")
+        );
+    }
+
+    @Override
+    public List<Block> getUnapprovedBlocks() {
+        String sql = """
+            SELECT c.*, 
+            (SELECT reason FROM reports WHERE blockID = c.id ORDER BY id DESC LIMIT 1) as reason 
+            FROM communities c 
+            WHERE c.approved = '0'
+            """;
+
+            RowMapper<Block> unapprovedMapper = (rs, i) -> new Block(
             rs.getInt("id"),
             rs.getString("address"),
             rs.getString("name"),
@@ -37,29 +80,20 @@ public class ApproverRepositoryJDBC implements ApproverRepository{
             rs.getString("info_text"),
             rs.getString("promo_text"),
             rs.getString("secret_hash"),
-            rs.getBoolean("approved")
-        ); 
-    }
-
-    private void setStreetMapper() {
-        streetMapper = (rs, i) -> new Street(
-            rs.getInt("id"),
-            rs.getString("name"),
-            rs.getString("address"),
-            rs.getString("description")
-        ); 
-    }
-
-    @Override
-    public List<Block> getUnapprovedBlocks() {
-        String sql = "SELECT * FROM communities WHERE approved = '0'";
-        return jdbc.query(sql, blockMapper);
+            rs.getBoolean("approved"),
+            rs.getTimestamp("created_date") != null ? 
+                    rs.getTimestamp("created_date").toLocalDateTime() : 
+                    null,
+            rs.getString("reason")
+            );
+        return jdbc.query(sql, unapprovedMapper);
     }
 
     @Override
     public void addNewBlock(Block block) {
-        // id is autoincrementing, so not included
-        // approved has a default false value, so not included
+        
+        // created_date is handled by database DEFAULT CURRENT_TIMESTAMP
+        
         String sql = """
             INSERT INTO communities (
                 name, address,
@@ -70,8 +104,10 @@ public class ApproverRepositoryJDBC implements ApproverRepository{
                 main_text, 
                 links_text, 
                 info_text, 
-                promo_text
-            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                promo_text,
+                approved,
+                created_date
+            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         """;
                 
         jdbc.update(sql, 
@@ -83,9 +119,40 @@ public class ApproverRepositoryJDBC implements ApproverRepository{
             block.getMainText(),
             block.getLinksText(),
             block.getInfoText(),
-            block.getPromoText()
+            block.getPromoText(),
+            false,  // Not approved yet
+            null    // NULL created_date - will be set on approval
         );
     }
+
+    @Override
+    public void removeBlock(String address) {
+        String sql = "DELETE FROM communities WHERE address = ?";
+        jdbc.update(sql, address);
+    }
+
+    @Override
+    public void moveBlock(String address, String new_address) {
+        String sql = "UPDATE communities SET address = ? WHERE address = ?";
+        jdbc.update(sql, new_address, address);
+    }
+
+    @Override
+    public void addNewStreet(Street street) {
+        // id is autoincrementing, so not included
+        String sql = "INSERT INTO streets (name, address, description) VALUES (?,?,?)";
+        jdbc.update(sql, street.getName(), street.getAddress(), street.getDescription());
+    }
+
+    @Override
+    public void removeStreet(String address) {
+        if (address.equals("root"))
+            throw new IllegalArgumentException("Cannot rmove the root street");
+
+        String sql = "DELETE FROM streets WHERE address = ?";
+        jdbc.update(sql, address);
+    }
+
     @Override
     public void approve(int id, String secretHash) {
         int newAddress = 1;
@@ -115,7 +182,7 @@ public class ApproverRepositoryJDBC implements ApproverRepository{
             }else if(newAddress>9) {
                 newAddressString = "00" + newAddress + "";
             }
-            String sql = "UPDATE communities SET approved = 1, address = ?, secret_Hash = ? WHERE id = ?";
+            String sql = "UPDATE communities SET approved = 1, address = ?, secret_Hash = ?, created_date = NOW() WHERE id = ?";
             jdbc.update(sql,newAddressString,secretHash, id);
         }
     }
@@ -125,18 +192,24 @@ public class ApproverRepositoryJDBC implements ApproverRepository{
         String sql = "DELETE FROM communities WHERE id = ?";
         jdbc.update(sql, id);
     }
-
+    @Override
     public List<Block> getStreetBlocks(String streetAddress) {
         String sql = "SELECT * FROM communities WHERE " +
                         "approved = '1' AND " +
                         "SUBSTRING(address, 1, ?) = ? AND " +
-                        "LENGTH(address) = ?" ;
+                        "LENGTH(address) = ? "+
+                        "ORDER BY CAST(address AS UNSIGNED)";
         return jdbc.query(sql, blockMapper,  streetAddress.length(), streetAddress, streetAddress.length()+2);
     }
-
     @Override
     public List<Block> getApprovedBlocks() {
-        String sql = "SELECT * FROM communities WHERE approved = '1'";
+        
+        String sql = """
+            SELECT * FROM communities 
+            WHERE approved = '1' 
+            AND created_date IS NOT NULL
+            AND DATE_ADD(created_date, INTERVAL 6 MONTH) > NOW()
+        """;
         return jdbc.query(sql, blockMapper);
     }
 
@@ -161,5 +234,58 @@ public class ApproverRepositoryJDBC implements ApproverRepository{
         if (result.size() == 1)
             return result.get(0);
         return null; // address field is enforced unique, so should never be reached in practice
+    }
+    
+    public String GenAddr(String StAddress){
+        if(StAddress.equals("root")) {
+            StAddress = "";
+        }
+        List<Block> Exists = getStreetBlocks(StAddress);
+        List<Street> ExistsSt = getSubStreets(StAddress);
+        int Nxt = 1;
+        String NxtAddr = "";
+        while(true){
+            if (Nxt < 10) {
+                NxtAddr = StAddress + "0" + Nxt;
+            } else {
+                NxtAddr = StAddress + Nxt;
+            }
+            boolean Ctr = false;
+            for(Block Addr : Exists){
+                if(Addr.address.equals(NxtAddr)){
+                    Ctr = true;
+                    break;
+                }
+            }
+            for(Street Addr : ExistsSt){
+                if(Addr.address.equals(NxtAddr)){
+                    Ctr = true;
+                    break;
+                }
+            }
+            if(!Ctr){
+                break;
+            }
+            Nxt++;
+        }
+        return NxtAddr;
+    }
+    public void updateAddress(String OldAddr, String NewAddr) {
+        String sql = "UPDATE communities SET address = ? WHERE address = ?";
+        jdbc.update(sql, NewAddr, OldAddr);
+    }
+
+    public List<Street> getAllStreets() {
+        String sql = "SELECT * FROM streets";
+        return jdbc.query(sql, streetMapper);
+    }
+    
+    public boolean checkStreet(String streetAddress) {
+        String sql = "SELECT * FROM streets WHERE address = ?";
+        List<Street> result = jdbc.query(sql, streetMapper, streetAddress);
+        if (result.size() == 1) {
+            return true;
+        }
+        return false; // address field is enforced unique, so should never be reached in practice
     }
 }

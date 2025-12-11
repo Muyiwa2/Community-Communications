@@ -1,5 +1,12 @@
 package com.community.communication.Index;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
 import com.community.communication.Approved.ApproverRepository;
 import com.community.communication.Approved.Block;
 import com.community.communication.Approved.StreetInfo;
@@ -16,6 +23,12 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.servlet.ModelAndView;
 
+import com.community.communication.Approved.ApproverRepository;
+import com.community.communication.Approved.Block;
+import com.community.communication.Approved.Street;
+import com.community.communication.Approved.StreetInfo;
+import com.community.communication.OrganisationInfo.OrganisationInfoRepository;
+import com.community.communication.Promos.PromoRepository;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -24,6 +37,10 @@ public class IndexController {
 
     @Autowired
     private ApproverRepository ApproverRepository;
+
+    @Autowired
+    private PromoRepository promoRepository;
+
 
     @Autowired
     private OrganisationInfoRepository OrganisationInfoRepository;
@@ -39,8 +56,12 @@ public class IndexController {
         return "redirect:/Index";
     }
 
+    @Autowired
+    private OrganisationInfoRepository OrganisationInfoRepository;
+
     @GetMapping("/Index")
-    public ModelAndView ApprovedList() {
+    public ModelAndView ApprovedList(@RequestParam(defaultValue = "root") String street, @RequestParam(defaultValue = "1") int Page, @RequestParam(defaultValue = "4") int Size){
+        return Street(street, Page, Size);
         ModelAndView mav = new ModelAndView("StreetView.html");
         List<Block> Approved = ApproverRepository.getStreetBlocks("");
 
@@ -52,8 +73,10 @@ public class IndexController {
     }
 
     @GetMapping("/street/{street}")
+    public ModelAndView Street(@PathVariable String street, @RequestParam(defaultValue = "1") int Page, @RequestParam(defaultValue = "4") int Size){
     public ModelAndView Street(@PathVariable String street) {
         ModelAndView mav = new ModelAndView("StreetView.html");
+        if (street.equals("root"))
 
         if (street.equals("root")) {
             street = "";
@@ -64,8 +87,65 @@ public class IndexController {
         mav.addObject("oldBlocks", buildOldLocationBlocks(notices, street));
 
         List<Block> Approved = ApproverRepository.getStreetBlocks(street);
-        mav.addObject("Approved", Approved);
 
+        //mav.addObject("Approved", Approved);
+        int Cnt = Approved.size();
+        //System.out.println(Cnt);
+        List<Street> Streets = ApproverRepository.getSubStreets(street);
+        int StrCnt = Streets.size();
+        //System.out.println(StrCnt);
+        List<Integer> StreetAddr = Streets.stream().map(E -> {String Addr = E.getAddress(); return Integer.valueOf(Addr.substring(Addr.length()-2, Addr.length()));}).collect(Collectors.toList());
+        List<Integer> BlockAddr  = Approved.stream().map(E -> {String Addr = E.getAddress(); return Integer.valueOf(Addr.substring(Addr.length()-2, Addr.length()));}).collect(Collectors.toList());
+        List<Integer> AllAddr = Stream.concat(StreetAddr.stream(), BlockAddr.stream()).collect(Collectors.toList());
+        Collections.sort(AllAddr);
+        Cnt = Cnt + StrCnt;
+        //System.out.println(Cnt);
+        int Pages = Math.ceilDiv(Cnt, Size);
+        //System.out.println(Pages);
+        List<Integer> PageNumbers = new ArrayList<>();
+        if(Pages < 1){
+            Pages = 1;
+        }
+        //System.out.println(Pages);
+        int First = (Page - 1) * Size;
+        //System.out.println(First);
+        int Last = First + Size;
+        //System.out.println(Last);
+        if(Last > Cnt){
+            Last = Cnt;
+        }
+        //System.out.println(Last);
+        List<Block> Pagination = new ArrayList<>();
+        List<Integer> PaginationLst;
+        if (!AllAddr.isEmpty())
+            PaginationLst = List.of(AllAddr.get(First), AllAddr.get(Last-1));
+        else
+            PaginationLst = List.of(0,0);
+        int BlkIdx = 0;
+        for(int i=0; i< First;i++){
+            if(!StreetAddr.contains(i)){
+                BlkIdx++;
+            }
+        }
+        for(int i=First; i < Last; i++){
+            if(!StreetAddr.contains(i) && BlkIdx < Approved.size()) {
+                    Pagination.add(Approved.get(BlkIdx++));
+            }
+
+        }
+        //System.out.println(BlkIdx);
+        for(int i = 1;i<= Pages;i++){
+            PageNumbers.add(i);
+        }
+
+        mav.addObject("PaginationLst", PaginationLst);
+        mav.addObject("PageNumbers", PageNumbers);
+        mav.addObject("Approved", Pagination);
+        mav.addObject("CurrentPage", Page);
+        mav.addObject("TotalPages", Pages);
+        mav.addObject("Size", Size);
+        mav.addObject("street", street.equals("") ? "root" : street);
+        addPromosToView(mav);
         return mav;
     }
 
@@ -87,6 +167,7 @@ public class IndexController {
     public String getBlockName(@PathVariable String address) {
         return OrganisationInfoRepository.getInfo(address).getName();
     }
+    
 
     @GetMapping("/search")
     public ModelAndView submitSearch(@RequestParam("search_value") String search_value) {
@@ -94,6 +175,8 @@ public class IndexController {
         List<Block> Approved = ApproverRepository.getSearch(search_value);
 
         mav.addObject("Approved", Approved);
+        addPromosToView(mav);
+        return mav;
 
         List<BlockMoveNotice> notices = blockMoveNoticeService.getActiveNotices();
         mav.addObject("moveNotices", notices);
@@ -105,6 +188,11 @@ public class IndexController {
     @ResponseBody
     public List<Block> searchApi(@RequestParam("value") String value) {
         return ApproverRepository.getSearch(value);
+    }
+
+    private void addPromosToView(ModelAndView mav) {
+        Map<Integer, Block> promos = promoRepository.getActivePromos();
+        mav.addObject("promos", promos);
     }
 
     private List<Block> buildOldLocationBlocks(List<BlockMoveNotice> notices, String streetAddress) {
